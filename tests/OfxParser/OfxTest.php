@@ -4,6 +4,7 @@ namespace OfxParserTest;
 
 use PHPUnit\Framework\TestCase;
 use OfxParser\Ofx;
+use OfxParser\Parser;
 
 /**
  * @covers OfxParser\Ofx
@@ -118,5 +119,23 @@ class OfxTest extends TestCase
 
             self::assertInstanceOf('DateTime', $transaction->date);
         }
+    }
+
+    public function testCreditCardOfx()
+    {
+        $multiOfxFile = dirname(__DIR__).'/fixtures/ofxdata-credit-card.ofx';
+        if (!file_exists($multiOfxFile)) {
+            self::markTestSkipped('Could not find multiple account data file, cannot fully test Multiple Bank Accounts');
+        }
+
+        $ofx = (new Parser())->loadFromFile($multiOfxFile);
+
+        $bankAccount = $ofx->bankAccount;
+        $statement = $bankAccount->statement;
+        $transactions = $statement->transactions;
+        $this->assertCount(1, $transactions);
+        $this->assertEquals('POS', $transactions[0]->type);
+        $this->assertEquals('-100.00', $transactions[0]->amount);
+        $this->assertEquals('2016-08-23', $transactions[0]->date->format('Y-m-d'));
     }
 }

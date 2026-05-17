@@ -103,12 +103,29 @@ class Ofx
      */
     private function buildBankAccounts(SimpleXMLElement $xml)
     {
+        if(empty($xml->BANKMSGSRSV1)) {
+            return $this->buildCrediCardAccounts($xml);
+        }
+
         // Loop through the bank accounts
         $bankAccounts = [];
         foreach ($xml->BANKMSGSRSV1->STMTTRNRS as $accountStatement) {
             $bankAccounts[] = $this->buildBankAccount($accountStatement);
         }
         return $bankAccounts;
+    }
+
+    private function buildCrediCardAccounts(SimpleXMLElement $xml)
+    {
+        if(empty($xml->CREDITCARDMSGSRSV1)) {
+            return [];
+        }
+
+        $creditCardAccounts = [];
+        foreach ($xml->CREDITCARDMSGSRSV1->CCSTMTTRNRS as $accountStatement) {
+            $creditCardAccounts[] = $this->buildCreditCardAccount($accountStatement);
+        }
+        return $creditCardAccounts;
     }
 
     /**
@@ -132,6 +149,28 @@ class Ofx
         $Bank->statement->startDate = $this->createDateTimeFromStr($xml->STMTRS->BANKTRANLIST->DTSTART);
         $Bank->statement->endDate = $this->createDateTimeFromStr($xml->STMTRS->BANKTRANLIST->DTEND);
         $Bank->statement->transactions = $this->buildTransactions($xml->STMTRS->BANKTRANLIST->STMTTRN);
+
+        return $Bank;
+    }
+
+    
+    /**
+     * @param $xml
+     * @return BankAccount
+     * @throws \Exception
+     */
+    private function buildCreditCardAccount($xml)
+    {
+        $Bank = new BankAccount();
+        $Bank->transactionUid = $xml->TRNUID;
+        $Bank->balance = $xml->CCSTMTRS->LEDGERBAL->BALAMT;
+        $Bank->balanceDate = $xml->CCSTMTRS->LEDGERBAL->DTASOF ?$this->createDateTimeFromStr($xml->CCSTMTRS->LEDGERBAL->DTASOF, true) : '';
+
+        $Bank->statement = new Statement();
+        $Bank->statement->currency = $xml->CCSTMTRS->CURDEF;
+        $Bank->statement->startDate = $this->createDateTimeFromStr($xml->CCSTMTRS->BANKTRANLIST->DTSTART);
+        $Bank->statement->endDate = $this->createDateTimeFromStr($xml->CCSTMTRS->BANKTRANLIST->DTEND);
+        $Bank->statement->transactions = $this->buildTransactions($xml->CCSTMTRS->BANKTRANLIST->STMTTRN);
 
         return $Bank;
     }
